@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Lift Log</title>
+
+  <!-- iOS Add-to-Home-Screen support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lift Log" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='36' fill='%230b1120'/><g fill='%2322d3ee'><rect x='30' y='80' width='14' height='20' rx='3'/><rect x='44' y='70' width='10' height='40' rx='3'/><rect x='126' y='70' width='10' height='40' rx='3'/><rect x='136' y='80' width='14' height='20' rx='3'/><rect x='54' y='86' width='72' height='8' rx='2'/></g></svg>" />
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-2: #111a2e;
+      --card: #1a2540;
+      --card-2: #243155;
+      --border: #2a3658;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --accent: #22d3ee;
+      --accent-2: #06b6d4;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --shadow: 0 4px 16px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      overscroll-behavior-y: contain;
+    }
+    body {
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+      min-height: 100vh;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* App chrome */
+    header.top {
+      padding: 14px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg);
+      position: sticky; top: 0; z-index: 5;
+      border-bottom: 1px solid var(--border);
+    }
+    header.top h1 {
+      margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    header.top h1 .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+    .top-right { display:flex; gap: 8px; }
+    .icon-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+      width: 38px; height: 38px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 16px;
+    }
+    .icon-btn:active { transform: scale(0.97); }
+
+    main { padding: 14px 14px 100px; }
+
+    /* Tabs */
+    nav.tabs {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(15, 22, 41, 0.9);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+      max-width: 600px; margin: 0 auto;
+    }
+    nav.tabs button {
+      flex: 1; background: transparent; border: 0; color: var(--text-dim);
+      font-size: 11px; padding: 6px 0; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    nav.tabs button .ic { font-size: 20px; }
+    nav.tabs button.active { color: var(--accent); }
+
+    /* Cards */
+    .card {
+      background: linear-gradient(180deg, var(--card) 0%, var(--bg-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+    .card.compact { padding: 12px 14px; }
+
+    .row { display:flex; align-items: center; gap: 10px; }
+    .row.between { justify-content: space-between; }
+    .grow { flex: 1; }
+    .muted { color: var(--text-dim); font-size: 13px; }
+    .label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .h2 { font-size: 22px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.01em;}
+    .h3 { font-size: 17px; font-weight: 600; margin: 0; }
+    .pill {
+      display:inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600;
+      border-radius: 999px; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .pill.accent { background: rgba(34,211,238,.12); color: var(--accent); border-color: rgba(34,211,238,.35); }
+    .pill.green { background: rgba(34,197,94,.12); color: var(--green); border-color: rgba(34,197,94,.35); }
+    .pill.yellow { background: rgba(234,179,8,.12); color: var(--yellow); border-color: rgba(234,179,8,.35); }
+    .pill.red { background: rgba(239,68,68,.12); color: var(--red); border-color: rgba(239,68,68,.35); }
+
+    /* Buttons */
+    .btn {
+      appearance: none; border: 0; cursor: pointer;
+      padding: 12px 16px; border-radius: 12px;
+      font-size: 15px; font-weight: 600;
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border);
+      transition: transform .05s ease, background .15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: var(--accent); color: #001018; border-color: transparent; }
+    .btn.primary:hover { background: var(--accent-2); }
+    .btn.ghost { background: transparent; }
+    .btn.danger { background: rgba(239,68,68,.15); color: var(--red); border-color: rgba(239,68,68,.4); }
+    .btn.full { width: 100%; }
+    .btn.lg { padding: 14px 18px; font-size: 16px; }
+
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Day picker */
+    .day-picker {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .day-pick {
+      padding: 12px 10px; border-radius: 12px; cursor: pointer;
+      background: var(--card); border: 1px solid var(--border);
+      text-align: center;
+    }
+    .day-pick.active {
+      border-color: var(--accent); background: rgba(34,211,238,.08);
+      box-shadow: 0 0 0 2px rgba(34,211,238,.18) inset;
+    }
+    .day-pick .name { font-weight: 700; font-size: 15px; }
+    .day-pick .sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+    /* Exercise card */
+    .exercise {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      margin-bottom: 12px; overflow: hidden;
+    }
+    .exercise > .head {
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; cursor: pointer; user-select: none;
+    }
+    .exercise .name { font-weight: 700; font-size: 16px; }
+    .exercise .sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+    .exercise > .body { display: none; padding: 6px 14px 14px; border-top: 1px solid var(--border); background: rgba(255,255,255,0.01); }
+    .exercise.open > .body { display: block; }
+
+    /* Set rows */
+    .set-row {
+      display: grid;
+      grid-template-columns: 28px 1fr 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.05);
+    }
+    .set-row:last-child { border-bottom: 0; }
+    .set-num { color: var(--text-dim); font-weight: 600; font-size: 13px; text-align: center; }
+    .num-input {
+      background: var(--bg-2); border: 1px solid var(--border); color: var(--text);
+      padding: 9px 8px; border-radius: 9px; width: 100%;
+      font-size: 16px; text-align: center; font-variant-numeric: tabular-nums;
+    }
+    .num-input:focus { outline: none; border-color: var(--accent); }
+    .num-wrap { position: relative; }
+    .num-wrap .unit { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 11px; pointer-events: none;}
+
+    /* Color toggle */
+    .color-toggle { display: flex; gap: 6px; }
+    .color-btn {
+      width: 32px; height: 32px; border-radius: 999px;
+      border: 1.5px solid var(--border); background: transparent; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: transform .05s ease, box-shadow .15s ease;
+    }
+    .color-btn .swatch { width: 18px; height: 18px; border-radius: 999px; }
+    .color-btn[data-c="green"] .swatch { background: var(--green); }
+    .color-btn[data-c="yellow"] .swatch { background: var(--yellow); }
+    .color-btn[data-c="red"] .swatch { background: var(--red); }
+    .color-btn.active[data-c="green"] { border-color: var(--green); background: rgba(34,197,94,.12); box-shadow: 0 0 0 2px rgba(34,197,94,.25); }
+    .color-btn.active[data-c="yellow"] { border-color: var(--yellow); background: rgba(234,179,8,.12); box-shadow: 0 0 0 2px rgba(234,179,8,.25);}
+    .color-btn.active[data-c="red"] { border-color: var(--red); background: rgba(239,68,68,.12); box-shadow: 0 0 0 2px rgba(239,68,68,.25);}
+    .color-btn:active { transform: scale(0.92); }
+
+    .set-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .small-btn {
+      font-size: 12px; padding: 6px 10px; border-radius: 8px;
+      background: transparent; color: var(--text-dim);
+      border: 1px solid var(--border); cursor: pointer;
+    }
+
+    /* History list */
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .history-item:last-child { border-bottom: 0; }
+    .history-item .meta { color: var(--text-dim); font-size: 12px; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      display: flex; align-items: flex-end; justify-content: center;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--card); border-radius: 18px 18px 0 0;
+      width: 100%; max-width: 600px; padding: 18px;
+      border-top: 1px solid var(--border);
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 8px; }
+
+    /* Helpers */
+    .hidden { display: none !important; }
+    .stack > * + * { margin-top: 10px; }
+    .center { text-align: center; }
+    a { color: var(--accent); }
+
+    /* Progress chart */
+    .chart { width: 100%; height: 120px; }
+    .legend-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .legend-row .item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+    .legend-row .swatch-sm { width: 12px; height: 12px; border-radius: 999px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: 90px; background: var(--card-2); color: var(--text);
+      padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 13px; box-shadow: var(--shadow); z-index: 100;
+      opacity: 0; transition: opacity .2s, transform .2s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+  </style>
+</head>
+<body>
+
+<header class="top">
+  <h1><span class="dot"></span>Lift Log</h1>
+  <div class="top-right">
+    <button class="icon-btn" id="btnSettings" title="Settings">⚙︎</button>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<nav class="tabs">
+  <button data-tab="home" class="active"><span class="ic">▶︎</span><span>Workout</span></button>
+  <button data-tab="history"><span class="ic">≡</span><span>History</span></button>
+  <button data-tab="stats"><span class="ic">▲</span><span>Progress</span></button>
+</nav>
+
+<div id="modal-root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   Lift Log — Push/Pull/Legs progressive overload tracker
+   ===================================================================== */
+
+/* ---- 1. Default program ---- */
+// Tailored to: barbell + rack + plates, adjustable bench, Bowflex 552
+// dumbbells (cap 52.5/hand), lat pulldown cable, row cable, misc cables.
+// "type" controls smallest weight increment that's actually achievable.
+const DEFAULT_INCREMENTS = {
+  barbell_big: 5,      // squat, deadlift, bench, row
+  barbell_small: 2.5,  // OHP
+  dumbbell: 2.5,       // Bowflex 552 click
+  cable: 5,            // typical pin stack
+};
+const DUMBBELL_MAX = 52.5; // per dumbbell (Bowflex 552 cap)
+
+const DEFAULT_PROGRAM = {
+  Push: [
+    { id: 'bench',       name: 'Barbell Bench Press',     equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 135 },
+    { id: 'ohp',         name: 'Overhead Press',          equip: 'BB',    type: 'barbell_small', sets: 3, reps: 6,  startWeight: 95  },
+    { id: 'inc_db',      name: 'Incline DB Bench Press',  equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 8,  startWeight: 40  },
+    { id: 'lat_raise',   name: 'DB Lateral Raise',        equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 12, startWeight: 15  },
+    { id: 'pushdown',    name: 'Cable Tricep Pushdown',   equip: 'Cable', type: 'cable',         sets: 3, reps: 10, startWeight: 50  },
+    { id: 'oh_tri',      name: 'Overhead Cable Tricep Ext', equip:'Cable',type: 'cable',         sets: 3, reps: 10, startWeight: 40  },
+  ],
+  Pull: [
+    { id: 'bb_row',      name: 'Barbell Row',             equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 135 },
+    { id: 'pulldown',    name: 'Lat Pulldown',            equip: 'Cable', type: 'cable',         sets: 3, reps: 8,  startWeight: 100 },
+    { id: 'seated_row',  name: 'Cable Seated Row',        equip: 'Cable', type: 'cable',         sets: 3, reps: 8,  startWeight: 100 },
+    { id: 'face_pull',   name: 'Face Pull',               equip: 'Cable', type: 'cable',         sets: 3, reps: 12, startWeight: 30  },
+    { id: 'hammer',      name: 'DB Hammer Curl',          equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 10, startWeight: 25  },
+    { id: 'cable_curl',  name: 'Cable Bicep Curl',        equip: 'Cable', type: 'cable',         sets: 3, reps: 10, startWeight: 50  },
+  ],
+  Legs: [
+    { id: 'squat',       name: 'Back Squat',              equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 185 },
+    { id: 'rdl',         name: 'Romanian Deadlift',       equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 155 },
+    { id: 'bss',         name: 'Bulgarian Split Squat',   equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 8,  startWeight: 30, perSide: true },
+    { id: 'db_rdl',      name: 'DB Romanian Deadlift',    equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 10, startWeight: 40 },
+    { id: 'walk_lunge',  name: 'DB Walking Lunge',        equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 10, startWeight: 25, perSide: true },
+    { id: 'calf_raise',  name: 'DB Calf Raise',           equip: 'DB',    type: 'dumbbell',      sets: 4, reps: 15, startWeight: 50 },
+  ],
+};
+
+/* ---- 2. State + persistence ---- */
+const LS_KEY = 'liftlog.v1';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return defaultState();
+    const s = JSON.parse(raw);
+    // Migration safety
+    if (!s.program) s.program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+    if (!s.weights) s.weights = seedWeights(s.program);
+    if (!s.history) s.history = [];
+    if (!s.activeWorkout) s.activeWorkout = null;
+    if (!s.lastDay) s.lastDay = null;
+    return s;
+  } catch (e) {
+    console.error('load failed', e);
+    return defaultState();
+  }
+}
+function defaultState() {
+  const program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+  return {
+    program,
+    weights: seedWeights(program),  // current recommended weight per exercise
+    history: [],                    // [{id, date, day, exercises: [{exId, sets:[{w,r,c}]}]}]
+    activeWorkout: null,            // current in-progress workout same shape as history entry
+    lastDay: null,                  // last completed day (for next-day suggestion)
+  };
+}
+function seedWeights(program) {
+  const w = {};
+  for (const day of Object.keys(program)) {
+    for (const ex of program[day]) {
+      w[ex.id] = ex.startWeight;
+    }
+  }
+  return w;
+}
+function saveState() {
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+/* ---- 3. Helpers ---- */
+function todayISO() { return new Date().toISOString().slice(0,10); }
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function nextDay(prev) {
+  const order = ['Push','Pull','Legs'];
+  if (!prev) return 'Push';
+  const i = order.indexOf(prev);
+  return order[(i+1) % order.length];
+}
+function getExercise(day, exId) {
+  return state.program[day].find(e => e.id === exId);
+}
+function clampDumbbell(w) {
+  if (w > DUMBBELL_MAX) return DUMBBELL_MAX;
+  return w;
+}
+function increment(ex) { return DEFAULT_INCREMENTS[ex.type] ?? 5; }
+function nextRecommendation(ex, allGreen) {
+  const cur = state.weights[ex.id] ?? ex.startWeight;
+  if (!allGreen) return cur;
+  let next = cur + increment(ex);
+  if (ex.type === 'dumbbell') next = clampDumbbell(next);
+  return next;
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._h);
+  showToast._h = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ---- 4. Routing / view rendering ---- */
+let currentTab = 'home';
+
+function render() {
+  const view = document.getElementById('view');
+  view.innerHTML = '';
+  if (state.activeWorkout && currentTab === 'home') {
+    view.appendChild(renderActiveWorkout());
+  } else if (currentTab === 'home') {
+    view.appendChild(renderHome());
+  } else if (currentTab === 'history') {
+    view.appendChild(renderHistory());
+  } else if (currentTab === 'stats') {
+    view.appendChild(renderStats());
+  }
+  // Update tabs active state
+  document.querySelectorAll('nav.tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === currentTab);
+  });
+}
+
+/* ---- HOME (start workout) ---- */
+function renderHome() {
+  const wrap = document.createElement('div');
+  const suggested = nextDay(state.lastDay);
+  wrap.innerHTML = `
+    <div class="card">
+      <div class="label">Next up</div>
+      <div class="row between">
+        <div>
+          <h2 class="h2">${suggested} Day</h2>
+          <div class="muted">${state.program[suggested].length} exercises · ${state.program[suggested].reduce((a,e)=>a+e.sets,0)} working sets</div>
+        </div>
+        <div class="pill accent">Recommended</div>
+      </div>
+      <div class="day-picker" style="margin-top:14px">
+        ${['Push','Pull','Legs'].map(d => `
+          <div class="day-pick ${d===suggested?'active':''}" data-day="${d}">
+            <div class="name">${d}</div>
+            <div class="sub">${state.program[d].length} exercises</div>
+          </div>`).join('')}
+      </div>
+      <button class="btn primary full lg" id="startBtn">Start ${suggested} workout</button>
+    </div>
+
+    <div class="card compact">
+      <div class="row between">
+        <div class="h3">Recent</div>
+        <div class="muted">${state.history.length} workouts logged</div>
+      </div>
+      ${state.history.slice().reverse().slice(0,5).map(w => `
+        <div class="history-item">
+          <div>
+            <div><strong>${w.day}</strong> Day</div>
+            <div class="meta">${fmtDate(w.date)} · ${w.exercises.length} exercises</div>
+          </div>
+          <div>${summaryPills(w)}</div>
+        </div>
+      `).join('') || '<div class="muted" style="padding:8px 0">No workouts yet — let\u2019s go.</div>'}
+    </div>
+  `;
+
+  let pickedDay = suggested;
+  wrap.querySelectorAll('.day-pick').forEach(el => {
+    el.addEventListener('click', () => {
+      pickedDay = el.dataset.day;
+      wrap.querySelectorAll('.day-pick').forEach(x => x.classList.toggle('active', x===el));
+      wrap.querySelector('#startBtn').textContent = `Start ${pickedDay} workout`;
+    });
+  });
+  wrap.querySelector('#startBtn').addEventListener('click', () => startWorkout(pickedDay));
+  return wrap;
+}
+
+function summaryPills(w) {
+  let g=0,y=0,r=0;
+  w.exercises.forEach(ex => ex.sets.forEach(s => {
+    if (s.c==='green') g++;
+    else if (s.c==='yellow') y++;
+    else if (s.c==='red') r++;
+  }));
+  return `<span class="pill green">${g}G</span> <span class="pill yellow">${y}Y</span> <span class="pill red">${r}R</span>`;
+}
+
+/* ---- ACTIVE WORKOUT ---- */
+function startWorkout(day) {
+  const w = {
+    id: 'w_' + Date.now(),
+    date: todayISO(),
+    day,
+    exercises: state.program[day].map(ex => ({
+      exId: ex.id,
+      sets: Array.from({length: ex.sets}, () => ({
+        w: state.weights[ex.id] ?? ex.startWeight,
+        r: ex.reps,
+        c: null,
+      }))
+    })),
+  };
+  state.activeWorkout = w;
+  saveState(); render();
+}
+
+function renderActiveWorkout() {
+  const wrap = document.createElement('div');
+  const w = state.activeWorkout;
+
+  const head = document.createElement('div');
+  head.className = 'card';
+  head.innerHTML = `
+    <div class="row between">
+      <div>
+        <div class="label">In progress</div>
+        <h2 class="h2">${w.day} Day</h2>
+        <div class="muted">${fmtDate(w.date)}</div>
+      </div>
+      <button class="btn ghost" id="cancelBtn" title="Discard">✕</button>
+    </div>
+    <div class="legend-row" style="margin-top:10px">
+      <div class="item"><span class="swatch-sm" style="background:var(--green)"></span>Easy</div>
+      <div class="item"><span class="swatch-sm" style="background:var(--yellow)"></span>Tough</div>
+      <div class="item"><span class="swatch-sm" style="background:var(--red)"></span>Failed</div>
+      <div class="item muted">All green = next session +load</div>
+    </div>
+  `;
+  wrap.appendChild(head);
+
+  // Render each exercise card
+  w.exercises.forEach((entry, exIdx) => {
+    const ex = getExercise(w.day, entry.exId);
+    const card = document.createElement('div');
+    card.className = 'exercise open';
+
+    // Compute current state of this exercise
+    const allGreen = entry.sets.every(s => s.c === 'green');
+    const anyRed = entry.sets.some(s => s.c === 'red');
+    const allLogged = entry.sets.every(s => s.c !== null);
+
+    let badge = '';
+    if (allLogged) {
+      if (allGreen) badge = `<span class="pill green">+${increment(ex)} next time</span>`;
+      else if (anyRed) badge = `<span class="pill red">Hold weight</span>`;
+      else badge = `<span class="pill yellow">Hold weight</span>`;
+    }
+
+    card.innerHTML = `
+      <div class="head">
+        <div>
+          <div class="name">${ex.name}</div>
+          <div class="sub">${ex.equip} · target ${ex.reps} reps${ex.perSide?' / side':''} · ${ex.sets} sets</div>
+        </div>
+        <div>${badge}</div>
+      </div>
+      <div class="body">
+        <div id="sets_${ex.id}"></div>
+        <div class="set-actions">
+          <button class="small-btn" data-act="addset">+ Add set</button>
+          <button class="small-btn" data-act="removeset">– Remove last</button>
+        </div>
+      </div>
+    `;
+
+    // Toggle expand
+    card.querySelector('.head').addEventListener('click', (e) => {
+      // Don't toggle when interacting with elements inside the body
+      if (e.target.closest('.body')) return;
+      card.classList.toggle('open');
+    });
+
+    // Render sets
+    const setsHost = card.querySelector('#sets_' + ex.id);
+    function renderSets() {
+      setsHost.innerHTML = '';
+      entry.sets.forEach((s, i) => {
+        const row = document.createElement('div');
+        row.className = 'set-row';
+        row.innerHTML = `
+          <div class="set-num">${i+1}</div>
+          <div class="num-wrap"><input class="num-input" inputmode="decimal" type="text" value="${s.w}" data-k="w" /><span class="unit">lb</span></div>
+          <div class="num-wrap"><input class="num-input" inputmode="numeric" type="text" value="${s.r}" data-k="r" /><span class="unit">reps</span></div>
+          <div class="color-toggle">
+            ${['green','yellow','red'].map(c => `
+              <button class="color-btn ${s.c===c?'active':''}" data-c="${c}" aria-label="${c}"><span class="swatch"></span></button>
+            `).join('')}
+          </div>
+        `;
+        row.querySelectorAll('.color-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = btn.dataset.c;
+            s.c = (s.c === c) ? null : c;
+            saveState(); render();
+          });
+        });
+        row.querySelectorAll('input[data-k]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const k = inp.dataset.k;
+            const v = parseFloat(inp.value);
+            if (!isNaN(v)) s[k] = v;
+            saveState();
+          });
+          inp.addEventListener('focus', () => inp.select());
+        });
+        setsHost.appendChild(row);
+      });
+    }
+    renderSets();
+
+    card.querySelector('[data-act="addset"]').addEventListener('click', () => {
+      const last = entry.sets[entry.sets.length-1];
+      entry.sets.push({ w: last?last.w:(state.weights[ex.id]??ex.startWeight), r: last?last.r:ex.reps, c: null });
+      saveState(); render();
+    });
+    card.querySelector('[data-act="removeset"]').addEventListener('click', () => {
+      if (entry.sets.length > 1) entry.sets.pop();
+      saveState(); render();
+    });
+
+    wrap.appendChild(card);
+  });
+
+  // Finish bar
+  const finish = document.createElement('div');
+  finish.className = 'card';
+  const allLogged = w.exercises.every(en => en.sets.every(s => s.c !== null));
+  finish.innerHTML = `
+    <button class="btn primary full lg" id="finishBtn" ${allLogged?'':'disabled style="opacity:.5"'}>${allLogged?'Finish workout':'Log every set to finish'}</button>
+  `;
+  finish.querySelector('#finishBtn').addEventListener('click', finishWorkout);
+  wrap.appendChild(finish);
+
+  wrap.querySelector('#cancelBtn').addEventListener('click', () => {
+    if (confirm('Discard this workout? Logged sets will be lost.')) {
+      state.activeWorkout = null;
+      saveState(); render();
+    }
+  });
+
+  return wrap;
+}
+
+function finishWorkout() {
+  const w = state.activeWorkout;
+  if (!w) return;
+  // Apply progressions: for each exercise, if all sets green => bump weight
+  const bumps = [];
+  w.exercises.forEach(en => {
+    const ex = getExercise(w.day, en.exId);
+    const allGreen = en.sets.every(s => s.c === 'green');
+    const cur = state.weights[ex.id] ?? ex.startWeight;
+    if (allGreen) {
+      const next = nextRecommendation(ex, true);
+      if (next !== cur) {
+        bumps.push({ name: ex.name, from: cur, to: next });
+        state.weights[ex.id] = next;
+      } else {
+        bumps.push({ name: ex.name, from: cur, to: cur, capped: true });
+      }
+    }
+  });
+  state.history.push(w);
+  state.lastDay = w.day;
+  state.activeWorkout = null;
+  saveState();
+
+  // Show summary modal
+  showSummary(w, bumps);
+  render();
+}
+
+/* ---- SUMMARY MODAL ---- */
+function showSummary(w, bumps) {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-bg">
+      <div class="modal stack">
+        <h3>${w.day} Day complete 💪</h3>
+        <div class="muted">${fmtDate(w.date)} · ${w.exercises.length} exercises</div>
+        <div class="card compact">
+          <div class="label">Progressions earned</div>
+          ${bumps.length ? bumps.map(b => `
+            <div class="row between" style="padding:6px 0">
+              <div>${b.name}</div>
+              <div>${b.from===b.to ? `<span class="pill yellow">at DB cap</span>` : `<span class="pill green">${b.from} → ${b.to} lb</span>`}</div>
+            </div>`).join('') : '<div class="muted">No exercises hit all-green this time. Keep grinding.</div>'}
+        </div>
+        <button class="btn primary full" id="closeModal">Done</button>
+      </div>
+    </div>
+  `;
+  root.querySelector('#closeModal').addEventListener('click', () => { root.innerHTML=''; });
+  root.querySelector('.modal-bg').addEventListener('click', (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML=''; });
+}
+
+/* ---- HISTORY ---- */
+function renderHistory() {
+  const wrap = document.createElement('div');
+  if (!state.history.length) {
+    wrap.innerHTML = `<div class="card center muted">No workouts yet. Hit the Workout tab to start.</div>`;
+    return wrap;
+  }
+  const grouped = state.history.slice().reverse();
+  const list = document.createElement('div');
+  list.className = 'card';
+  list.innerHTML = `<div class="label">All workouts</div>`;
+  grouped.forEach(w => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.style.cursor = 'pointer';
+    item.innerHTML = `
+      <div>
+        <div><strong>${w.day} Day</strong></div>
+        <div class="meta">${fmtDate(w.date)} · ${w.exercises.length} exercises</div>
+      </div>
+      <div>${summaryPills(w)}</div>
+    `;
+    item.addEventListener('click', () => showWorkoutDetail(w));
+    list.appendChild(item);
+  });
+  wrap.appendChild(list);
+  return wrap;
+}
+
+function showWorkoutDetail(w) {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-bg">
+      <div class="modal stack">
+        <h3>${w.day} Day</h3>
+        <div class="muted">${fmtDate(w.date)}</div>
+        ${w.exercises.map(en => {
+          const ex = getExercise(w.day, en.exId);
+          return `
+            <div class="card compact">
+              <div class="row between">
+                <div><strong>${ex?ex.name:en.exId}</strong></div>
+                <div class="muted">${en.sets.length} sets</div>
+              </div>
+              <div style="margin-top:6px">
+                ${en.sets.map((s,i) => `
+                  <div class="row" style="padding:3px 0">
+                    <div class="muted" style="width:30px">#${i+1}</div>
+                    <div class="grow">${s.w} lb × ${s.r}</div>
+                    <span class="pill ${s.c||''}">${s.c||'—'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+        <button class="btn primary full" id="closeModal">Close</button>
+      </div>
+    </div>
+  `;
+  root.querySelector('#closeModal').addEventListener('click', () => { root.innerHTML=''; });
+  root.querySelector('.modal-bg').addEventListener('click', (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML=''; });
+}
+
+/* ---- STATS ---- */
+function renderStats() {
+  const wrap = document.createElement('div');
+  if (!state.history.length) {
+    wrap.innerHTML = `<div class="card center muted">No data yet — finish a workout to start tracking progress.</div>`;
+    return wrap;
+  }
+  const allExIds = new Set();
+  state.history.forEach(w => w.exercises.forEach(e => allExIds.add(e.exId)));
+  const idList = Array.from(allExIds);
+
+  // Pick most-used exercise as default
+  const counts = {};
+  state.history.forEach(w => w.exercises.forEach(e => { counts[e.exId] = (counts[e.exId]||0) + 1; }));
+  let pick = idList.sort((a,b)=>(counts[b]||0)-(counts[a]||0))[0];
+
+  const top = document.createElement('div');
+  top.className = 'card';
+  top.innerHTML = `
+    <div class="label">Track an exercise</div>
+    <select id="exSel" class="num-input" style="text-align:left">
+      ${idList.map(id => {
+        const ex = findExerciseAnyDay(id);
+        return `<option value="${id}" ${id===pick?'selected':''}>${ex?ex.name:id}</option>`;
+      }).join('')}
+    </select>
+    <div id="chartHost" style="margin-top:14px"></div>
+  `;
+  wrap.appendChild(top);
+
+  const chartHost = top.querySelector('#chartHost');
+  function drawFor(id) {
+    const series = [];
+    state.history.forEach(w => {
+      const en = w.exercises.find(e => e.exId === id);
+      if (!en) return;
+      // top set weight (max weight × completed reps)
+      let bestW = 0;
+      en.sets.forEach(s => { if (s.c !== 'red' && s.w > bestW) bestW = s.w; });
+      if (bestW > 0) series.push({ date: w.date, w: bestW });
+    });
+    chartHost.innerHTML = renderChart(series);
+  }
+  drawFor(pick);
+  top.querySelector('#exSel').addEventListener('change', e => drawFor(e.target.value));
+
+  // Overview stats
+  const overview = document.createElement('div');
+  overview.className = 'card compact';
+  const totalSets = state.history.reduce((a,w) => a + w.exercises.reduce((aa,en)=>aa+en.sets.length,0), 0);
+  const greenSets = state.history.reduce((a,w) => a + w.exercises.reduce((aa,en)=>aa+en.sets.filter(s=>s.c==='green').length,0), 0);
+  const redSets = state.history.reduce((a,w) => a + w.exercises.reduce((aa,en)=>aa+en.sets.filter(s=>s.c==='red').length,0), 0);
+  overview.innerHTML = `
+    <div class="label">Lifetime</div>
+    <div class="row" style="gap:18px;flex-wrap:wrap">
+      <div><div class="muted">Workouts</div><div style="font-weight:700;font-size:18px">${state.history.length}</div></div>
+      <div><div class="muted">Total sets</div><div style="font-weight:700;font-size:18px">${totalSets}</div></div>
+      <div><div class="muted">Green</div><div style="font-weight:700;font-size:18px;color:var(--green)">${greenSets}</div></div>
+      <div><div class="muted">Red</div><div style="font-weight:700;font-size:18px;color:var(--red)">${redSets}</div></div>
+    </div>
+  `;
+  wrap.appendChild(overview);
+  return wrap;
+}
+function findExerciseAnyDay(id) {
+  for (const day of Object.keys(state.program)) {
+    const f = state.program[day].find(e => e.id === id);
+    if (f) return f;
+  }
+  return null;
+}
+function renderChart(series) {
+  if (!series.length) return '<div class="muted">No data yet for this exercise.</div>';
+  const W = 540, H = 140, pad = 28;
+  const minW = Math.min(...series.map(p=>p.w));
+  const maxW = Math.max(...series.map(p=>p.w));
+  const range = (maxW - minW) || 1;
+  const xs = series.map((_,i) => pad + i * ((W - 2*pad) / Math.max(1, series.length-1)));
+  const ys = series.map(p => H - pad - ((p.w - minW)/range) * (H - 2*pad));
+  const path = xs.map((x,i)=> (i?'L':'M') + x.toFixed(1) + ',' + ys[i].toFixed(1)).join(' ');
+  const dots = xs.map((x,i)=> `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3.5" fill="#22d3ee"/>`).join('');
+  return `
+    <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="${path}" stroke="#22d3ee" stroke-width="2" fill="none"/>
+      ${dots}
+      <text x="${pad}" y="${H-6}" fill="#94a3b8" font-size="10">${fmtDate(series[0].date)}</text>
+      <text x="${W-pad}" y="${H-6}" fill="#94a3b8" font-size="10" text-anchor="end">${fmtDate(series[series.length-1].date)}</text>
+      <text x="${pad}" y="${pad-8}" fill="#94a3b8" font-size="10">max ${maxW} lb</text>
+      <text x="${pad}" y="${H-pad+14}" fill="#94a3b8" font-size="10">min ${minW} lb</text>
+    </svg>
+  `;
+}
+
+/* ---- SETTINGS ---- */
+function showSettings() {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-bg">
+      <div class="modal stack">
+        <h3>Settings</h3>
+
+        <div class="card compact">
+          <div class="label">Current weights</div>
+          <div id="curWeights"></div>
+        </div>
+
+        <div class="card compact">
+          <div class="label">Data</div>
+          <div class="btn-group">
+            <button class="btn" id="exportBtn">Export JSON</button>
+            <button class="btn" id="importBtn">Import JSON</button>
+            <button class="btn danger" id="resetBtn">Reset everything</button>
+          </div>
+          <input type="file" id="importFile" accept="application/json" hidden />
+        </div>
+
+        <button class="btn primary full" id="closeModal">Close</button>
+      </div>
+    </div>
+  `;
+  // Render current weights as editable list, grouped by day
+  const cw = root.querySelector('#curWeights');
+  ['Push','Pull','Legs'].forEach(day => {
+    const dayEl = document.createElement('div');
+    dayEl.style.marginTop = '10px';
+    dayEl.innerHTML = `<div style="font-weight:700">${day}</div>`;
+    state.program[day].forEach(ex => {
+      const row = document.createElement('div');
+      row.className = 'set-row';
+      row.style.gridTemplateColumns = '1fr 90px';
+      row.innerHTML = `
+        <div>${ex.name}<div class="muted" style="font-size:11px">+${increment(ex)} lb increment</div></div>
+        <div class="num-wrap"><input class="num-input" inputmode="decimal" type="text" data-id="${ex.id}" value="${state.weights[ex.id]}"/><span class="unit">lb</span></div>
+      `;
+      row.querySelector('input').addEventListener('change', e => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v)) {
+          state.weights[ex.id] = ex.type==='dumbbell' ? clampDumbbell(v) : v;
+          saveState();
+          showToast('Saved');
+        }
+      });
+      dayEl.appendChild(row);
+    });
+    cw.appendChild(dayEl);
+  });
+  // Buttons
+  root.querySelector('#exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'liftlog-' + todayISO() + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  root.querySelector('#importBtn').addEventListener('click', () => root.querySelector('#importFile').click());
+  root.querySelector('#importFile').addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const obj = JSON.parse(r.result);
+        if (!obj.program || !obj.weights) throw new Error('Invalid');
+        state = obj; saveState(); render(); root.innerHTML='';
+        showToast('Imported');
+      } catch (err) { alert('Could not import: ' + err.message); }
+    };
+    r.readAsText(f);
+  });
+  root.querySelector('#resetBtn').addEventListener('click', () => {
+    if (confirm('Erase all workouts and weights, and start over?')) {
+      state = defaultState(); saveState(); render(); root.innerHTML='';
+      showToast('Reset complete');
+    }
+  });
+  root.querySelector('#closeModal').addEventListener('click', () => root.innerHTML='');
+  root.querySelector('.modal-bg').addEventListener('click', (e) => { if (e.target.classList.contains('modal-bg')) root.innerHTML=''; });
+}
+
+/* ---- 5. Wire-up ---- */
+document.querySelectorAll('nav.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentTab = btn.dataset.tab;
+    render();
+  });
+});
+document.getElementById('btnSettings').addEventListener('click', showSettings);
+
+render();
+</script>
+</body>
+</html>
