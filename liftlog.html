@@ -279,6 +279,14 @@
    Lift Log — Push/Pull/Legs progressive overload tracker
    ===================================================================== */
 
+// Bump this string anytime liftlog.html is edited. The running app
+// compares this constant against the deployed copy on GitHub Pages and
+// surfaces an "Update" banner when they diverge.
+const APP_VERSION = '2026.04.28.1';
+// Bump PROGRAM_VERSION whenever DEFAULT_PROGRAM exercise IDs change so existing
+// users get the new exercises (their per-exercise weights for surviving IDs are kept).
+const PROGRAM_VERSION = 2;
+
 /* ---- 1. Default program ---- */
 // Tailored to: barbell + rack + plates, adjustable bench, Bowflex 552
 // dumbbells (cap 52.5/hand), lat pulldown cable, row cable, misc cables.
@@ -288,6 +296,8 @@ const DEFAULT_INCREMENTS = {
   barbell_small: 2.5,  // OHP
   dumbbell: 2.5,       // Bowflex 552 click
   cable: 5,            // typical pin stack
+  kettlebell: 5,       // KB jumps (real KBs go in 4–9 lb steps; 5 lb is workable)
+  bodyweight: 0,       // no weight progression — push reps instead
 };
 const DUMBBELL_MAX = 52.5; // per dumbbell (Bowflex 552 cap)
 
@@ -295,7 +305,7 @@ const DEFAULT_PROGRAM = {
   Push: [
     { id: 'bench',       name: 'Barbell Bench Press',     equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 135 },
     { id: 'ohp',         name: 'Overhead Press',          equip: 'BB',    type: 'barbell_small', sets: 3, reps: 6,  startWeight: 95  },
-    { id: 'inc_db',      name: 'Incline DB Bench Press',  equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 8,  startWeight: 40  },
+    { id: 'kb_floor',    name: 'KB Floor Press',          equip: 'KB',    type: 'kettlebell',    sets: 3, reps: 8,  startWeight: 30, perSide: true },
     { id: 'lat_raise',   name: 'DB Lateral Raise',        equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 12, startWeight: 15  },
     { id: 'pushdown',    name: 'Cable Tricep Pushdown',   equip: 'Cable', type: 'cable',         sets: 3, reps: 10, startWeight: 50  },
     { id: 'oh_tri',      name: 'Overhead Cable Tricep Ext', equip:'Cable',type: 'cable',         sets: 3, reps: 10, startWeight: 40  },
@@ -309,8 +319,8 @@ const DEFAULT_PROGRAM = {
     { id: 'cable_curl',  name: 'Cable Bicep Curl',        equip: 'Cable', type: 'cable',         sets: 3, reps: 10, startWeight: 50  },
   ],
   Legs: [
-    { id: 'squat',       name: 'Back Squat',              equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 185 },
-    { id: 'rdl',         name: 'Romanian Deadlift',       equip: 'BB',    type: 'barbell_big',   sets: 3, reps: 6,  startWeight: 155 },
+    { id: 'goblet',      name: 'Goblet Squat (KB/DB)',    equip: 'KB/DB', type: 'dumbbell',      sets: 3, reps: 8,  startWeight: 40 },
+    { id: 'ab_wheel',    name: 'Ab Wheel Rollout',        equip: 'BW',    type: 'bodyweight',    sets: 3, reps: 10, startWeight: 0 },
     { id: 'bss',         name: 'Bulgarian Split Squat',   equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 8,  startWeight: 30, perSide: true },
     { id: 'db_rdl',      name: 'DB Romanian Deadlift',    equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 10, startWeight: 40 },
     { id: 'walk_lunge',  name: 'DB Walking Lunge',        equip: 'DB',    type: 'dumbbell',      sets: 3, reps: 10, startWeight: 25, perSide: true },
@@ -332,6 +342,17 @@ function loadState() {
     if (!s.history) s.history = [];
     if (!s.activeWorkout) s.activeWorkout = null;
     if (!s.lastDay) s.lastDay = null;
+    // If the program version changed (e.g. new exercises added/swapped),
+    // rebuild s.program from DEFAULT_PROGRAM but keep weights for IDs that
+    // still exist so the user doesn't lose their accumulated progression.
+    if (s.programVersion !== PROGRAM_VERSION) {
+      s.program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
+      const fresh = seedWeights(s.program);
+      for (const id of Object.keys(fresh)) {
+        if (!(id in s.weights)) s.weights[id] = fresh[id];
+      }
+      s.programVersion = PROGRAM_VERSION;
+    }
     return s;
   } catch (e) {
     console.error('load failed', e);
@@ -341,6 +362,7 @@ function loadState() {
 function defaultState() {
   const program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM));
   return {
+    programVersion: PROGRAM_VERSION,
     program,
     weights: seedWeights(program),  // current recommended weight per exercise
     history: [],                    // [{id, date, day, exercises: [{exId, sets:[{w,r,c}]}]}]
@@ -648,12 +670,16 @@ function finishWorkout() {
     const allGreen = en.sets.every(s => s.c === 'green');
     const cur = state.weights[ex.id] ?? ex.startWeight;
     if (allGreen) {
-      const next = nextRecommendation(ex, true);
-      if (next !== cur) {
-        bumps.push({ name: ex.name, from: cur, to: next });
-        state.weights[ex.id] = next;
+      if (ex.type === 'bodyweight') {
+        bumps.push({ name: ex.name, bodyweight: true });
       } else {
-        bumps.push({ name: ex.name, from: cur, to: cur, capped: true });
+        const next = nextRecommendation(ex, true);
+        if (next !== cur) {
+          bumps.push({ name: ex.name, from: cur, to: next });
+          state.weights[ex.id] = next;
+        } else {
+          bumps.push({ name: ex.name, from: cur, to: cur, capped: true });
+        }
       }
     }
   });
@@ -677,11 +703,13 @@ function showSummary(w, bumps) {
         <div class="muted">${fmtDate(w.date)} · ${w.exercises.length} exercises</div>
         <div class="card compact">
           <div class="label">Progressions earned</div>
-          ${bumps.length ? bumps.map(b => `
-            <div class="row between" style="padding:6px 0">
-              <div>${b.name}</div>
-              <div>${b.from===b.to ? `<span class="pill yellow">at DB cap</span>` : `<span class="pill green">${b.from} → ${b.to} lb</span>`}</div>
-            </div>`).join('') : '<div class="muted">No exercises hit all-green this time. Keep grinding.</div>'}
+          ${bumps.length ? bumps.map(b => {
+            let pill;
+            if (b.bodyweight) pill = `<span class="pill green">all-green ✓ try +1 rep</span>`;
+            else if (b.from === b.to) pill = `<span class="pill yellow">at cap</span>`;
+            else pill = `<span class="pill green">${b.from} → ${b.to} lb</span>`;
+            return `<div class="row between" style="padding:6px 0"><div>${b.name}</div><div>${pill}</div></div>`;
+          }).join('') : '<div class="muted">No exercises hit all-green this time. Keep grinding.</div>'}
         </div>
         <button class="btn primary full" id="closeModal">Done</button>
       </div>
@@ -872,6 +900,7 @@ function showSettings() {
         </div>
 
         <button class="btn primary full" id="closeModal">Close</button>
+        <div class="muted center" style="font-size:11px;margin-top:6px">Version ${APP_VERSION}</div>
       </div>
     </div>
   `;
@@ -944,6 +973,43 @@ document.querySelectorAll('nav.tabs button').forEach(btn => {
 document.getElementById('btnSettings').addEventListener('click', showSettings);
 
 render();
+
+/* ---- 6. Auto-update check ---- */
+async function checkForUpdate() {
+  try {
+    if (!/^https?:/.test(window.location.protocol)) return;
+    const url = window.location.pathname + '?_v=' + Date.now();
+    const r = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } });
+    if (!r.ok) return;
+    const text = await r.text();
+    const m = text.match(/const APP_VERSION = '([^']+)'/);
+    if (!m) return;
+    const remote = m[1];
+    if (remote && remote !== APP_VERSION) showUpdateBanner(remote);
+  } catch (e) { /* offline — silent */ }
+}
+function showUpdateBanner(remoteVersion) {
+  if (document.getElementById('updateBanner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'updateBanner';
+  banner.style.cssText =
+    'position:fixed;left:0;right:0;top:0;z-index:200;' +
+    'background:var(--accent);color:#001018;font-weight:600;' +
+    'padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.4);';
+  banner.innerHTML =
+    '<span>New version available (' + remoteVersion + ')</span>' +
+    '<span><button id="updateNow" style="background:#001018;color:var(--accent);border:0;padding:6px 12px;border-radius:8px;font-weight:700;cursor:pointer">Update</button>' +
+    '<button id="updateLater" style="background:transparent;color:#001018;border:0;margin-left:6px;padding:6px 8px;cursor:pointer">Later</button></span>';
+  document.body.prepend(banner);
+  banner.querySelector('#updateNow').addEventListener('click', () => {
+    const u = new URL(window.location.href);
+    u.searchParams.set('_u', Date.now().toString());
+    window.location.replace(u.toString());
+  });
+  banner.querySelector('#updateLater').addEventListener('click', () => banner.remove());
+}
+setTimeout(checkForUpdate, 1500);
 </script>
 </body>
 </html>
